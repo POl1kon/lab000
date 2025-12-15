@@ -1,343 +1,288 @@
-﻿#include <iostream>
-#include <string>
+﻿#include "pipe.h"
+#include "station.h"
+#include "utils.h"
+#include <vector>
 #include <fstream>
+#include <algorithm>
 
-using namespace std;
-struct Tube {
-	string name;
-	float length;
-	int diametr;
-	bool sost;
+class PipelineManager {
+private:
+    std::vector<Pipe> pipes;
+    std::vector<Station> stations;
+
+public:
+    // Основные операции
+    void addPipe() {
+        Pipe pipe;
+        pipe.readFromConsole();
+        pipes.push_back(pipe);
+        logAction("Добавлена труба ID: " + std::to_string(pipe.getId()));
+    }
+
+    void addStation() {
+        Station station;
+        station.readFromConsole();
+        stations.push_back(station);
+        logAction("Добавлена станция ID: " + std::to_string(station.getId()));
+    }
+
+    void showAll() const {
+        std::cout << "\n=== ВСЕ ТРУБЫ ===\n";
+        for (const auto& pipe : pipes) {
+            pipe.printToConsole();
+        }
+
+        std::cout << "\n=== ВСЕ СТАНЦИИ ===\n";
+        for (const auto& station : stations) {
+            station.printToConsole();
+        }
+    }
+
+    // Поиск труб
+    void findPipes() {
+        std::cout << "\nПоиск труб:\n";
+        std::cout << "1 - По названию\n";
+        std::cout << "2 - По статусу ремонта\n";
+        std::cout << "Выберите: ";
+
+        int choice = getIntInRange(1, 2);
+
+        if (choice == 1) {
+            std::cout << "Введите название для поиска: ";
+            std::string name = getStringInput();
+
+            bool found = false;
+            for (const auto& pipe : pipes) {
+                if (pipe.getName().find(name) != std::string::npos) {
+                    pipe.printToConsole();
+                    found = true;
+                }
+            }
+            if (!found) std::cout << "Трубы не найдены.\n";
+
+        }
+        else {
+            std::cout << "Искать трубы в ремонте? (1-да, 0-нет): ";
+            bool inRepair = getYesNoInput();
+
+            bool found = false;
+            for (const auto& pipe : pipes) {
+                if (pipe.isInRepair() == inRepair) {
+                    pipe.printToConsole();
+                    found = true;
+                }
+            }
+            if (!found) std::cout << "Трубы не найдены.\n";
+        }
+    }
+
+    // Поиск станций
+    void findStations() {
+        std::cout << "\nПоиск станций:\n";
+        std::cout << "1 - По названию\n";
+        std::cout << "2 - По проценту незадействованных\n";
+        std::cout << "Выберите: ";
+
+        int choice = getIntInRange(1, 2);
+
+        if (choice == 1) {
+            std::cout << "Введите название для поиска: ";
+            std::string name = getStringInput();
+
+            bool found = false;
+            for (const auto& station : stations) {
+                if (station.getName().find(name) != std::string::npos) {
+                    station.printToConsole();
+                    found = true;
+                }
+            }
+            if (!found) std::cout << "Станции не найдены.\n";
+
+        }
+        else {
+            std::cout << "Введите максимальный процент незадействованных: ";
+            double maxPercent = getDoubleInput();
+
+            bool found = false;
+            for (const auto& station : stations) {
+                if (station.getUnusedPercentage() <= maxPercent) {
+                    station.printToConsole();
+                    found = true;
+                }
+            }
+            if (!found) std::cout << "Станции не найдены.\n";
+        }
+    }
+
+    // Пакетное редактирование труб
+    void batchEditPipes() {
+        std::cout << "\nПакетное редактирование труб:\n";
+        std::vector<Pipe*> pipesToEdit;
+
+        // Поиск труб для редактирования
+        std::cout << "Искать трубы:\n";
+        std::cout << "1 - Все трубы\n";
+        std::cout << "2 - По названию\n";
+        std::cout << "3 - По статусу ремонта\n";
+        std::cout << "Выберите: ";
+
+        int choice = getIntInRange(1, 3);
+
+        if (choice == 1) {
+            for (auto& pipe : pipes) {
+                pipesToEdit.push_back(&pipe);
+            }
+        }
+        else if (choice == 2) {
+            std::cout << "Введите название: ";
+            std::string name = getStringInput();
+
+            for (auto& pipe : pipes) {
+                if (pipe.getName().find(name) != std::string::npos) {
+                    pipesToEdit.push_back(&pipe);
+                }
+            }
+        }
+        else {
+            std::cout << "В ремонте? (1-да, 0-нет): ";
+            bool inRepair = getYesNoInput();
+
+            for (auto& pipe : pipes) {
+                if (pipe.isInRepair() == inRepair) {
+                    pipesToEdit.push_back(&pipe);
+                }
+            }
+        }
+
+        if (pipesToEdit.empty()) {
+            std::cout << "Трубы не найдены.\n";
+            return;
+        }
+
+        std::cout << "Найдено " << pipesToEdit.size() << " труб.\n";
+
+        // Редактирование
+        std::cout << "Изменить статус ремонта для всех? (1-да, 0-нет): ";
+        if (getYesNoInput()) {
+            std::cout << "Установить статус 'в ремонте'? (1-да, 0-нет): ";
+            bool newStatus = getYesNoInput();
+
+            for (auto pipe : pipesToEdit) {
+                pipe->setRepair(newStatus);
+            }
+            logAction("Пакетное изменение статуса ремонта для " +
+                std::to_string(pipesToEdit.size()) + " труб");
+        }
+    }
+
+    // Сохранение в файл
+    void saveToFile() {
+        std::cout << "Введите имя файла: ";
+        std::string filename = getStringInput();
+
+        std::ofstream file(filename);
+        if (!file.is_open()) {
+            std::cout << "Ошибка сохранения!\n";
+            return;
+        }
+
+        // Сохраняем трубы
+        file << pipes.size() << "\n";
+        for (const auto& pipe : pipes) {
+            pipe.saveToFile(file);
+        }
+
+        // Сохраняем станции
+        file << stations.size() << "\n";
+        for (const auto& station : stations) {
+            station.saveToFile(file);
+        }
+
+        file.close();
+        logAction("Сохранено в файл: " + filename);
+        std::cout << "Данные сохранены!\n";
+    }
+
+    // Загрузка из файла
+    void loadFromFile() {
+        std::cout << "Введите имя файла: ";
+        std::string filename = getStringInput();
+
+        std::ifstream file(filename);
+        if (!file.is_open()) {
+            std::cout << "Ошибка загрузки!\n";
+            return;
+        }
+
+        pipes.clear();
+        stations.clear();
+
+        // Загружаем трубы
+        int pipeCount;
+        file >> pipeCount;
+        file.ignore();
+
+        for (int i = 0; i < pipeCount; i++) {
+            Pipe pipe;
+            pipe.loadFromFile(file);
+            pipes.push_back(pipe);
+        }
+
+        // Загружаем станции
+        int stationCount;
+        file >> stationCount;
+        file.ignore();
+
+        for (int i = 0; i < stationCount; i++) {
+            Station station;
+            station.loadFromFile(file);
+            stations.push_back(station);
+        }
+
+        file.close();
+        logAction("Загружено из файла: " + filename);
+        std::cout << "Данные загружены!\n";
+    }
 };
 
-struct Ks {
-	string name;
-	int ceh;
-	int workceh;
-	string klass;
-};
-
-
-float Checkfloat() {
-	float num;
-	while (true) {
-		cin >> num;
-		if (cin.fail() || num <= 0) {
-			cin.clear();
-			cin.ignore(numeric_limits<streamsize>::max(), '\n');
-			cout << "Введено некорректное число. Попробуйте еще раз" << endl;
-			cout << "Ввод: ";
-		}
-		else {
-			cin.ignore(numeric_limits<streamsize>::max(), '\n');
-			return num;
-		}
-	}
-}
-
-bool CheckNumber(const string& s) {
-	if (s.empty())return false;
-
-	size_t start = 0;
-	if (s[0] == '-') {
-		start = 1;
-		if (s.length() == 1)return false;
-	}
-
-	for (size_t i = start; i < s.length(); i++) {
-		if (!isdigit(s[i])) {
-			return false;
-		}
-	}
-	return true;
-}
-int CheckInt() {
-	string numIn;
-	int num;
-	while (true) {
-		cin >> numIn;
-		if (CheckNumber(numIn)) {
-			num = stoi(numIn);
-			if (num <= 0 || cin.fail()) {
-				cin.clear();
-				cin.ignore(numeric_limits<streamsize>::max(), '\n');
-				cout << "Введено некорректное число. Попробуйте еще раз" << endl;
-				cout << "Ввод: ";
-			}
-			else {
-				cin.ignore(numeric_limits<streamsize>::max(), '\n');
-				return num;
-			}
-		}
-		else {
-			cin.clear();
-			cin.ignore(numeric_limits<streamsize>::max(),'\n');
-			cout << "Введено некорректное число. Попробуйте еще раз" << endl;
-			cout << "Ввод: ";
-		}
-	}
-}
-
-void AddPipe(Tube& tube) {
-	cout << "Введите название трубы: "<<endl;
-	getline(cin, tube.name);
-	cout << "Введите длину трубы: "<<endl;
-	tube.length = Checkfloat();
-	cout << "Введите диаметр трубы: "<<endl;
-	tube.diametr = CheckInt();
-	tube.sost = true;
-}
-
-void AddKs(Ks& ks) {
-	cout << "Введите название КС: " << endl;
-	getline(cin, ks.name);
-	cout << "Введите количество цехов КС: " << endl;
-	ks.ceh = CheckInt();
-	cout << "Введите количество рабочих цехов КС : " << endl;
-	ks.workceh = CheckInt();
-	while (true) {
-		if (ks.workceh > ks.ceh) {
-			cout << "Количество рабочих цехов не может быть больше общего числа цехов. Введите еще раз: " << endl;
-			ks.workceh = CheckInt();
-		}
-		else {
-			break;
-		}
-	}
-	cout << "Введите класс станции: " <<endl;
-	cin >> ks.klass;
-}
-
-void ShowTube(Tube& tube) {
-	cout << "Название трубы: " << tube.name << endl;
-	cout << "Длина трубы: " << tube.length << endl;
-	cout << "Диаметр трубы: " << tube.diametr << endl;
-	if (tube.sost) {
-		cout << "Труба работает" << endl;
-	}
-	else {
-		cout << "Труба в ремонте" << endl;
-	}
-}
-void ShowKs(Ks& ks) {
-	cout << "Название КС: " << ks.name << endl;
-	cout << "Количество цехов: " << ks.ceh << endl;
-	cout << "Количество цехов в работе: " << ks.workceh << endl;
-	cout << "Класс станции: " << ks.klass << endl;
-}
-void ShowAll(Tube tube,Ks ks) {
-	if (tube.diametr > 0 && ks.ceh > 0) {
-		ShowTube(tube);
-		ShowKs(ks);
-	}
-	else if (tube.diametr > 0 && ks.ceh <= 0) {
-		ShowTube(tube);
-		cout << "КС еще не добавлена" << endl;
-	}
-	else if (tube.diametr <= 0 && ks.ceh > 0) {
-		ShowKs(ks);
-		cout << "Труба еще не добавлена" << endl;
-	}
-	else if (tube.diametr <= 0 && ks.ceh <= 0) {
-		cout << "Ничто не добавлено" << endl;
-	}
-}
-
-void ChangeTube(Tube& tube) {
-	tube.sost = !tube.sost;
-	cout << "Статус ремонта изменён" << endl;
-}
-
-void CehStart(Ks& ks) {
-	int num;
-	cout << "Введите количество цехов для запуска: " << endl;
-	num = CheckInt();
-	while (true) {
-		if (num > (ks.ceh - ks.workceh)) {
-			cout << "Недопустимое количество цехов. Попробуйте еще раз." << endl;
-			cout << "Ввод: " << endl;
-			num = CheckInt();
-		}
-		else {
-			ks.workceh += num;
-			break;
-		}
-	}
-}
-
-void CehStop(Ks& ks) {
-	int num;
-	cout << "Введите количество цехов для остановки: " << endl;
-	num = CheckInt();
-	while (true) {
-		if (num >  ks.workceh) {
-			cout << "Недопустимое количество цехов. Попробуйте еще раз." << endl;
-			cout << "Ввод: " << endl;
-			num = CheckInt();
-		}
-		else {
-			ks.workceh -= num;
-			break;
-		}
-	}
-}
-
-void FileSave(const Tube& tube, const Ks& ks, const string& filename = "text.txt") {
-	ofstream text(filename);
-
-
-	if (text.is_open()) {
-		text << "Труба" << endl;
-		text << "Название трубы: " << tube.name << endl;
-		text << "Длина трубы: " << tube.length << endl;
-		text << "Диаметр трубы: " << tube.diametr << endl;
-		text << "Состояние трубы: " << tube.sost << endl;
-
-		text << "Станция" << endl;
-		text << "Название станции : " << ks.name << endl;
-		text << "Количество цехов: " << ks.ceh << endl;
-		text << "Количество цехов в работе" << ks.workceh << endl;
-		text << "Класс станции" << ks.klass << endl;
-
-		cout << "Данные успешно сохранены" << endl;
-	}
-	else{
-		cout << "Ошибка в открытии файла" << endl;
-	}
-	text.close();
-}
-bool FileLoad(Tube& tube, Ks& ks, const string& filename = "text.txt") {
-	ifstream text(filename);
-
-	if (text.is_open()) {
-		getline(text, tube.name);
-		text >> tube.length;
-		text >> tube.diametr;
-		text >> tube.sost;
-		text.ignore();
-
-		getline(text, ks.name);
-		text >> ks.ceh;
-		text >> ks.workceh;
-		text.ignore();
-		getline(text,ks.klass);
-
-		cout << "Данные загруженны из файла" << endl;
-		return 1;
-	}
-	else {
-		cout << "Файл не найден" << endl;
-		return 0;
-	}
-	text.close();
-}
-
-
-
-void menu(Tube& tube,Ks& ks) {
-	bool tube_exist = false; 
-	bool ks_exist = false;
-
-	while (true) {
-		cout << "1. Добавить трубу" << endl;
-		cout << "2. Добавить КС" << endl;
-		cout << "3. Просмотр всех объектов" << endl;
-		cout << "4. Редактировать трубу" << endl;
-		cout << "5. Редактировать КС" << endl;
-		cout << "6. Сохранить данные" << endl;
-		cout << "7. Загрузить данные" << endl;
-		cout << "8. Выход" << endl;
-		cout << "\n";
-		cout << "Ввод: ";
-		int number;
-		number = CheckInt();
-		cout << "\n";
-
-		switch (number) {
-		case 1:
-		{
-			AddPipe(tube);
-			tube_exist = true;
-			break;
-		}
-		case 2:
-		{
-			AddKs(ks);
-			ks_exist = true;
-			break;
-		}
-		case 3:
-		{
-			ShowAll(tube, ks);
-			break;
-		}
-		case 4:
-		{
-			if (tube_exist) {
-				ChangeTube(tube);
-			}
-			else {
-				cout << "Труба еще не добавлена" << endl;
-			}
-			break;
-		}
-		case 5:
-		{
-			if (ks_exist) {
-				cout << "1. Запуск цехов" << endl;
-				cout << "2. Остановка цехов" << endl;
-				int option;
-				option = CheckInt();
-				switch (option) {
-				case 1: CehStart(ks);
-					break;
-				case 2: CehStop(ks);
-					break;
-				default:
-					cout << "Введено некорректное число. Попробуйте еще раз" << endl;
-					cout << "Ввод: " << endl;
-					option = CheckInt();
-				}
-			}
-			break;
-		}
-		case 6:
-		{
-			if (tube_exist or ks_exist) {
-				FileSave(tube, ks);
-			}
-			else {
-				cout << "Нет данных для сохранения" << endl;
-			}
-			break;
-		}
-		case 7:
-		{
-			if (FileLoad(tube, ks)) {
-				tube_exist = (tube.diametr > 0);
-				ks_exist = (ks.ceh > 0);
-				cout << "Данные успешно загруженны" << endl;
-			}
-			break;
-		}
-		case 8:
-			
-			return;
-		default:
-		{
-			cout << "Введено некорректное число. Попробуйте еще раз" << endl;
-			cout << "Ввод: " << endl;
-			number = CheckInt();
-		}
-
-		}
-	}
+void showMenu() {
+    std::cout << "\n=== ГЛАВНОЕ МЕНЮ ===\n";
+    std::cout << "1 - Добавить трубу\n";
+    std::cout << "2 - Добавить станцию\n";
+    std::cout << "3 - Показать все\n";
+    std::cout << "4 - Поиск труб\n";
+    std::cout << "5 - Поиск станций\n";
+    std::cout << "6 - Пакетное редактирование труб\n";
+    std::cout << "7 - Сохранить\n";
+    std::cout << "8 - Загрузить\n";
+    std::cout << "0 - Выход\n";
+    std::cout << "Выберите: ";
 }
 
 int main() {
-	setlocale(LC_ALL, "Rus");
-	Tube tube;
-	Ks ks;
-	menu(tube,ks);
-	return 0;
+    setlocale(LC_ALL, "RU");
+    PipelineManager manager;
+
+    logAction("Программа запущена");
+
+    while (true) {
+        showMenu();
+        int choice = getIntInput();
+
+        switch (choice) {
+        case 1: manager.addPipe(); break;
+        case 2: manager.addStation(); break;
+        case 3: manager.showAll(); break;
+        case 4: manager.findPipes(); break;
+        case 5: manager.findStations(); break;
+        case 6: manager.batchEditPipes(); break;
+        case 7: manager.saveToFile(); break;
+        case 8: manager.loadFromFile(); break;
+        case 0:
+            logAction("Программа завершена");
+            return 0;
+        default:
+            std::cout << "Неверный выбор!\n";
+        }
+    }
 }
