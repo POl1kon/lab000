@@ -44,7 +44,7 @@ void Station::readFromConsole() {
 
 void Station::printToConsole() const {
     std::cout << "=== Станция ID: " << id << " ===\n";
-    std::cout << "Название: " << name << "\n";
+    std::cout << "Название: "  << name << "\n";
     std::cout << "Всего цехов: " << totalWorkshops << "\n";
     std::cout << "Работающих: " << workingWorkshops << "\n";
     std::cout << "Незадействовано: " << getUnusedCount() << " ("
