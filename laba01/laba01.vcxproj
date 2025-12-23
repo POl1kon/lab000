@@ -18,6 +18,25 @@
       <Platform>x64</Platform>
     </ProjectConfiguration>
   </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="cs.cpp" />
+    <ClCompile Include="gazoset.cpp" />
+    <ClCompile Include="instruments.cpp" />
+    <ClCompile Include="lab3.cpp" />
+    <ClCompile Include="logirovanie.cpp" />
+    <ClCompile Include="sistema.cpp" />
+    <ClCompile Include="soedinenie.cpp" />
+    <ClCompile Include="truba.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="cs.h" />
+    <ClInclude Include="gazoset.h" />
+    <ClInclude Include="instruments.h" />
+    <ClInclude Include="logirovanie.h" />
+    <ClInclude Include="sistema.h" />
+    <ClInclude Include="soedinenie.h" />
+    <ClInclude Include="truba.h" />
+  </ItemGroup>
   <PropertyGroup Label="Globals">
     <VCProjectVersion>17.0</VCProjectVersion>
     <Keyword>Win32Proj</Keyword>
@@ -126,17 +145,6 @@
       <GenerateDebugInformation>true</GenerateDebugInformation>
     </Link>
   </ItemDefinitionGroup>
-  <ItemGroup>
-    <ClCompile Include="laba01.cpp" />
-    <ClCompile Include="pipe.cpp" />
-    <ClCompile Include="station.cpp" />
-    <ClCompile Include="utils.cpp" />
-  </ItemGroup>
-  <ItemGroup>
-    <ClInclude Include="pipe.h" />
-    <ClInclude Include="station.h" />
-    <ClInclude Include="utils.h" />
-  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
